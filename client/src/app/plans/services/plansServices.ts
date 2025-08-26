@@ -15,11 +15,11 @@ export const fetchPlans = async (): Promise<MealPlan[]> => {
     price: Number(p.total_price ?? p.price_per_day ?? 0),
     duration: String(p.duration_days ?? '7'),
     mealsPerDay: Number(p.meals_per_day ?? 2),
-    image_url: 'https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=800&h=600&fit=crop&crop=center',
-    rating: 4.8,
-    reviews: 100,
+    image_url: p.image_url || 'https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=800&h=600&fit=crop&crop=center',
+    rating: p.rating ?? 0,
+    reviews: p.reviews ?? 0,
     partner_name: p.partner_name ??  'FreshMeal Partner',
-    tags: [],
+    tags: p.tags || [],
   }));
   return plans;
 };
@@ -36,10 +36,10 @@ export const fetchPlanById = async (id: string): Promise<MealPlan | null> => {
     price: Number(p.total_price ?? p.price_per_day ?? 0),
     duration: String(p.duration_days ?? '7'),
     mealsPerDay: 2,
-    image_url: 'https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=800&h=600&fit=crop&crop=center',
-    rating: 4.8,
-    reviews: 100,
+    image_url: p.image_url || 'https://images.unsplash.com/photo-1490474418585-ba9bad8fd0ea?w=800&h=600&fit=crop&crop=center',
+    rating: p.rating ?? 0,
+    reviews: p.reviews ?? 0,
     partner_name: p.partner_name ?? 'FreshMeal Partner',
-    tags: [],
+    tags: p.tags || [],
   };
 };

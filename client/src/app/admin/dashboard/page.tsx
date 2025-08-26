@@ -1,22 +1,18 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import {
-  Users,
-  Building2,
-  MapPin,
-  UtensilsCrossed,
-  ShoppingCart,
-  CreditCard,
-  BarChart3,
-  Plus,
-  Edit,
-  Trash2,
-  Eye,
-  CheckCircle,
-  XCircle
-} from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { LogOut } from 'lucide-react';
 import AdminLogin from '../../../components/AdminLogin/AdminLogin';
+import DashboardHeader from '../components/DashboardHeader';
+import NavTabs from '../components/NavTabs';
+import DashboardSection from '../components/DashboardSection';
+import UsersSection from '../components/UsersSection';
+import PartnersSection from '../components/PartnersSection';
+import AddressesSection from '../components/AddressesSection';
+import MealsSection from '../components/MealsSection';
+import OrdersSection from '../components/OrdersSection';
+import PaymentsSection from '../components/PaymentsSection';
+import ErrorDisplay from '../components/ErrorDisplay';
 
 interface User {
   id: string;
@@ -66,104 +62,118 @@ const AdminDashboard: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [users, setUsers] = useState<User[]>([]);
+  const [showAddUserModal, setShowAddUserModal] = useState(false);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [addresses, setAddresses] = useState<Address[]>([]);
   const [stats, setStats] = useState<DashboardStats>({
     totalUsers: 0,
     totalPartners: 0,
     totalOrders: 0,
-    totalRevenue: 0
+    totalRevenue: 0,
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
 
-  // Check authentication on component mount
+  // Check authentication and validate token
   useEffect(() => {
-    const token = localStorage.getItem('adminToken');
-    if (token) {
-      setIsAuthenticated(true);
-    }
+    const validateToken = async () => {
+      const token = localStorage.getItem('adminToken');
+      if (token) {
+        try {
+          const response = await fetch(`${API_BASE_URL}/auth/validate`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          });
+          if (response.ok) {
+            setIsAuthenticated(true);
+          } else {
+            localStorage.removeItem('adminToken');
+            setIsAuthenticated(false);
+          }
+        } catch (err) {
+          setError('Không thể xác thực token. Vui lòng đăng nhập lại.');
+          setIsAuthenticated(false);
+        }
+      }
+    };
+    validateToken();
   }, []);
 
   // Fetch data functions
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     try {
       setLoading(true);
       const response = await fetch(`${API_BASE_URL}/users`, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
-        }
+          Authorization: `Bearer ${localStorage.getItem('adminToken')}`,
+        },
       });
-
-      if (!response.ok) throw new Error('Failed to fetch users');
-
+      if (!response.ok) throw new Error('Không thể tải danh sách người dùng');
       const data = await response.json();
       setUsers(data.data?.users || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error fetching users');
+      setError(err instanceof Error ? err.message : 'Lỗi khi tải người dùng');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchPartners = async () => {
+  const fetchPartners = useCallback(async () => {
     try {
       setLoading(true);
       const response = await fetch(`${API_BASE_URL}/partners`, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
-        }
+          Authorization: `Bearer ${localStorage.getItem('adminToken')}`,
+        },
       });
-
-      if (!response.ok) throw new Error('Failed to fetch partners');
-
+      if (!response.ok) throw new Error('Không thể tải danh sách đối tác');
       const data = await response.json();
       setPartners(data.data?.partners || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error fetching partners');
+      setError(err instanceof Error ? err.message : 'Lỗi khi tải đối tác');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchAddresses = async () => {
+  const fetchAddresses = useCallback(async () => {
     try {
       setLoading(true);
       const response = await fetch(`${API_BASE_URL}/addresses`, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
-        }
+          Authorization: `Bearer ${localStorage.getItem('adminToken')}`,
+        },
       });
-
-      if (!response.ok) throw new Error('Failed to fetch addresses');
-
+      if (!response.ok) throw new Error('Không thể tải danh sách địa chỉ');
       const data = await response.json();
       setAddresses(data.data?.addresses || []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error fetching addresses');
+      setError(err instanceof Error ? err.message : 'Lỗi khi tải địa chỉ');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const fetchStats = async () => {
+  const fetchStats = useCallback(async () => {
     try {
+      setLoading(true);
       const response = await fetch(`${API_BASE_URL}/admin/dashboard`, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
-        }
+          Authorization: `Bearer ${localStorage.getItem('adminToken')}`,
+        },
       });
-
-      if (!response.ok) throw new Error('Failed to fetch stats');
-
+      if (!response.ok) throw new Error('Không thể tải thống kê');
       const data = await response.json();
-      setStats(data.data);
+      setStats(data.data || { totalUsers: 0, totalPartners: 0, totalOrders: 0, totalRevenue: 0 });
     } catch (err) {
-      console.error('Error fetching stats:', err);
+      setError(err instanceof Error ? err.message : 'Lỗi khi tải thống kê');
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []);
 
   // Action functions
   const approvePartner = async (partnerId: string) => {
@@ -171,16 +181,13 @@ const AdminDashboard: React.FC = () => {
       const response = await fetch(`${API_BASE_URL}/partners/${partnerId}/approve`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
-        }
+          Authorization: `Bearer ${localStorage.getItem('adminToken')}`,
+        },
       });
-
-      if (!response.ok) throw new Error('Failed to approve partner');
-
-      // Refresh partners list
+      if (!response.ok) throw new Error('Không thể phê duyệt đối tác');
       fetchPartners();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error approving partner');
+      setError(err instanceof Error ? err.message : 'Lỗi khi phê duyệt đối tác');
     }
   };
 
@@ -189,36 +196,29 @@ const AdminDashboard: React.FC = () => {
       const response = await fetch(`${API_BASE_URL}/partners/${partnerId}/reject`, {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
-        }
+          Authorization: `Bearer ${localStorage.getItem('adminToken')}`,
+        },
       });
-
-      if (!response.ok) throw new Error('Failed to reject partner');
-
-      // Refresh partners list
+      if (!response.ok) throw new Error('Không thể từ chối đối tác');
       fetchPartners();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error rejecting partner');
+      setError(err instanceof Error ? err.message : 'Lỗi khi từ chối đối tác');
     }
   };
 
   const deleteUser = async (userId: string) => {
-    if (!confirm('Are you sure you want to delete this user?')) return;
-
+    if (!confirm('Bạn có chắc muốn xóa người dùng này?')) return;
     try {
       const response = await fetch(`${API_BASE_URL}/users/${userId}`, {
         method: 'DELETE',
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('adminToken')}`
-        }
+          Authorization: `Bearer ${localStorage.getItem('adminToken')}`,
+        },
       });
-
-      if (!response.ok) throw new Error('Failed to delete user');
-
-      // Refresh users list
+      if (!response.ok) throw new Error('Không thể xóa người dùng');
       fetchUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error deleting user');
+      setError(err instanceof Error ? err.message : 'Lỗi khi xóa người dùng');
     }
   };
 
@@ -228,28 +228,24 @@ const AdminDashboard: React.FC = () => {
 
   const handleLogout = async () => {
     try {
-      // Gọi API logout
       const token = localStorage.getItem('adminToken');
       if (token) {
         await fetch(`${API_BASE_URL}/auth/logout`, {
           method: 'POST',
           headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          }
+            Authorization: `Bearer ${token}`,
+            'Content-Type': 'application/json',
+          },
         });
       }
     } catch (error) {
-      console.error('Logout API error:', error);
+      console.error('Lỗi khi đăng xuất:', error);
     } finally {
-      // Cleanup local storage
       localStorage.removeItem('adminToken');
       localStorage.removeItem('adminUser');
       localStorage.removeItem('token');
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
-      
-      // Reset state
       setIsAuthenticated(false);
       setActiveTab('dashboard');
       setUsers([]);
@@ -259,7 +255,7 @@ const AdminDashboard: React.FC = () => {
         totalUsers: 0,
         totalPartners: 0,
         totalOrders: 0,
-        totalRevenue: 0
+        totalRevenue: 0,
       });
     }
   };
@@ -267,7 +263,6 @@ const AdminDashboard: React.FC = () => {
   // Load data when tab changes
   useEffect(() => {
     if (!isAuthenticated) return;
-
     if (activeTab === 'users') {
       fetchUsers();
     } else if (activeTab === 'partners') {
@@ -277,41 +272,8 @@ const AdminDashboard: React.FC = () => {
     } else if (activeTab === 'dashboard') {
       fetchStats();
     }
-  }, [activeTab, isAuthenticated]);
+  }, [activeTab, isAuthenticated, fetchUsers, fetchPartners, fetchAddresses, fetchStats]);
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('vi-VN');
-  };
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'active':
-      case 'approved':
-        return 'text-green-600 bg-green-100';
-      case 'pending':
-        return 'text-yellow-600 bg-yellow-100';
-      case 'inactive':
-      case 'suspended':
-        return 'text-red-600 bg-red-100';
-      default:
-        return 'text-gray-600 bg-gray-100';
-    }
-  };
-
-  const getRoleColor = (role: string) => {
-    switch (role) {
-      case 'admin':
-        return 'text-purple-600 bg-purple-100';
-      case 'partner':
-        return 'text-blue-600 bg-blue-100';
-      case 'customer':
-        return 'text-green-600 bg-green-100';
-      default:
-        return 'text-gray-600 bg-gray-100';
-    }
-  };
-
-  // Show login if not authenticated
   if (!isAuthenticated) {
     return <AdminLogin onLoginSuccess={handleLoginSuccess} />;
   }
@@ -326,378 +288,80 @@ const AdminDashboard: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Header */}
-      <div className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between items-center py-6">
-            <h1 className="text-3xl font-bold text-gray-900">Admin Dashboard</h1>
-            <div className="flex items-center space-x-4">
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8"> 
-        {/* Navigation Tabs */}
-        <div className="border-b border-gray-200 mb-8">
-          <nav className="-mb-px flex space-x-8">
-            {[
-              { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
-              { id: 'users', label: 'Users', icon: Users },
-              { id: 'partners', label: 'Partners', icon: Building2 },
-              { id: 'addresses', label: 'Addresses', icon: MapPin },
-              { id: 'meals', label: 'Meals', icon: UtensilsCrossed },
-              { id: 'orders', label: 'Orders', icon: ShoppingCart },
-              { id: 'payments', label: 'Payments', icon: CreditCard },
-            ].map((tab) => {
-              const Icon = tab.icon;
-              return (
-                <button
-                  key={tab.id}
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`py-2 px-1 border-b-2 font-medium text-sm flex items-center space-x-2 ${
-                    activeTab === tab.id
-                      ? 'border-blue-500 text-blue-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                  }`}
-                >
-                  <Icon className="h-5 w-5" />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Error Display */}
-        {error && (
-          <div className="mb-4 p-4 bg-red-100 border border-red-400 text-red-700 rounded">
-            {error}
-            <button
-              onClick={() => setError(null)}
-              className="float-right font-bold"
-            >
-              ×
-            </button>
-          </div>
-        )}
-
-        {/* Content */}
+      <DashboardHeader onLogout={handleLogout} />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <NavTabs activeTab={activeTab} setActiveTab={setActiveTab} />
+        <ErrorDisplay error={error} setError={setError} />
         <div className="bg-white rounded-lg shadow">
-          {activeTab === 'dashboard' && (
-            <div className="p-6">
-              <h2 className="text-2xl font-bold mb-6">Dashboard Overview</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-                <div className="bg-blue-50 p-6 rounded-lg">
-                  <div className="flex items-center">
-                    <Users className="h-8 w-8 text-blue-600" />
-                    <div className="ml-4">
-                      <p className="text-sm font-medium text-blue-600">Total Users</p>
-                      <p className="text-2xl font-bold text-blue-900">{stats.totalUsers}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-green-50 p-6 rounded-lg">
-                  <div className="flex items-center">
-                    <Building2 className="h-8 w-8 text-green-600" />
-                    <div className="ml-4">
-                      <p className="text-sm font-medium text-green-600">Total Partners</p>
-                      <p className="text-2xl font-bold text-green-900">{stats.totalPartners}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-yellow-50 p-6 rounded-lg">
-                  <div className="flex items-center">
-                    <ShoppingCart className="h-8 w-8 text-yellow-600" />
-                    <div className="ml-4">
-                      <p className="text-sm font-medium text-yellow-600">Total Orders</p>
-                      <p className="text-2xl font-bold text-yellow-900">{stats.totalOrders}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-purple-50 p-6 rounded-lg">
-                  <div className="flex items-center">
-                    <CreditCard className="h-8 w-8 text-purple-600" />
-                    <div className="ml-4">
-                      <p className="text-sm font-medium text-purple-600">Total Revenue</p>
-                      <p className="text-2xl font-bold text-purple-900">${stats.totalRevenue}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
+          {activeTab === 'dashboard' && <DashboardSection stats={stats} />}
           {activeTab === 'users' && (
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold">Users Management</h2>
-                <button className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 flex items-center space-x-2">
-                  <Plus className="h-4 w-4" />
-                  <span>Add User</span>
-                </button>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">User</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Role</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {users.map((user) => (
-                      <tr key={user.id}>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div>
-                            <div className="text-sm font-medium text-gray-900">{user.full_name}</div>
-                            <div className="text-sm text-gray-500">{user.email}</div>
-                            <div className="text-sm text-gray-500">{user.phone}</div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getRoleColor(user.role)}`}>
-                            {user.role}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(user.status)}`}>
-                            {user.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          {formatDate(user.created_at)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                          <div className="flex space-x-2">
-                            <button className="text-blue-600 hover:text-blue-900">
-                              <Eye className="h-4 w-4" />
-                            </button>
-                            <button className="text-indigo-600 hover:text-indigo-900">
-                              <Edit className="h-4 w-4" />
-                            </button>
-                            <button
-                              onClick={() => deleteUser(user.id)}
-                              className="text-red-600 hover:text-red-900"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <UsersSection
+              users={users}
+              showAddUserModal={showAddUserModal}
+              setShowAddUserModal={setShowAddUserModal}
+              fetchUsers={fetchUsers}
+              deleteUser={deleteUser}
+              getRoleColor={getRoleColor}
+              getStatusColor={getStatusColor}
+              formatDate={formatDate}
+            />
           )}
-
           {activeTab === 'partners' && (
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold">Partners Management</h2>
-                <button className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 flex items-center space-x-2">
-                  <Plus className="h-4 w-4" />
-                  <span>Add Partner</span>
-                </button>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Partner</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Business Info</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Rating</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {partners.map((partner) => (
-                      <tr key={partner.id}>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div>
-                            <div className="text-sm font-medium text-gray-900">{partner.user.full_name}</div>
-                            <div className="text-sm text-gray-500">{partner.user.email}</div>
-                            <div className="text-sm text-gray-500">{partner.user.phone}</div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div>
-                            <div className="text-sm font-medium text-gray-900">{partner.business_name}</div>
-                            <div className="text-sm text-gray-500">Tax ID: {partner.tax_id}</div>
-                            <div className="text-sm text-gray-500">Orders: {partner.total_orders}</div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${getStatusColor(partner.status)}`}>
-                            {partner.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div className="flex items-center">
-                            <span className="text-sm text-gray-900">{partner.rating_avg.toFixed(1)}</span>
-                            <div className="ml-2 flex">
-                              {[1, 2, 3, 4, 5].map((star) => (
-                                <span
-                                  key={star}
-                                  className={`text-sm ${
-                                    star <= partner.rating_avg ? 'text-yellow-400' : 'text-gray-300'
-                                  }`}
-                                >
-                                  ★
-                                </span>
-                              ))}
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                          <div className="flex space-x-2">
-                            <button className="text-blue-600 hover:text-blue-900">
-                              <Eye className="h-4 w-4" />
-                            </button>
-                            <button className="text-indigo-600 hover:text-indigo-900">
-                              <Edit className="h-4 w-4" />
-                            </button>
-                            {partner.status === 'pending' && (
-                              <>
-                                <button
-                                  onClick={() => approvePartner(partner.id)}
-                                  className="text-green-600 hover:text-green-900"
-                                  title="Approve"
-                                >
-                                  <CheckCircle className="h-4 w-4" />
-                                </button>
-                                <button
-                                  onClick={() => rejectPartner(partner.id)}
-                                  className="text-red-600 hover:text-red-900"
-                                  title="Reject"
-                                >
-                                  <XCircle className="h-4 w-4" />
-                                </button>
-                              </>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <PartnersSection
+              partners={partners}
+              approvePartner={approvePartner}
+              rejectPartner={rejectPartner}
+              getStatusColor={getStatusColor}
+              formatDate={formatDate}
+            />
           )}
-
           {activeTab === 'addresses' && (
-            <div className="p-6">
-              <div className="flex justify-between items-center mb-6">
-                <h2 className="text-2xl font-bold">Addresses Management</h2>
-                <button className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 flex items-center space-x-2">
-                  <Plus className="h-4 w-4" />
-                  <span>Add Address</span>
-                </button>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-gray-200">
-                  <thead className="bg-gray-50">
-                    <tr>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Contact Info</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Address</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Default</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Created</th>
-                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {addresses.map((address) => (
-                      <tr key={address.id}>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div>
-                            <div className="text-sm font-medium text-gray-900">{address.contact_name}</div>
-                            <div className="text-sm text-gray-500">{address.contact_phone}</div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <div>
-                            <div className="text-sm text-gray-900">{address.address_line}</div>
-                            <div className="text-sm text-gray-500">{address.district}, {address.city}</div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          <span className={`inline-flex px-2 py-1 text-xs font-semibold rounded-full ${
-                            address.type === 'shipping' ? 'text-blue-600 bg-blue-100' :
-                            address.type === 'billing' ? 'text-purple-600 bg-purple-100' :
-                            'text-green-600 bg-green-100'
-                          }`}>
-                            {address.type}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap">
-                          {address.is_default ? (
-                            <span className="inline-flex px-2 py-1 text-xs font-semibold rounded-full text-green-600 bg-green-100">
-                              Default
-                            </span>
-                          ) : (
-                            <span className="text-gray-400">-</span>
-                          )}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                          {formatDate(address.created_at)}
-                        </td>
-                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                          <div className="flex space-x-2">
-                            <button className="text-blue-600 hover:text-blue-900">
-                              <Eye className="h-4 w-4" />
-                            </button>
-                            <button className="text-indigo-600 hover:text-indigo-900">
-                              <Edit className="h-4 w-4" />
-                            </button>
-                            <button className="text-red-600 hover:text-red-900">
-                              <Trash2 className="h-4 w-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <AddressesSection
+              addresses={addresses}
+              getStatusColor={getStatusColor}
+              formatDate={formatDate}
+            />
           )}
-
-          {activeTab === 'meals' && (
-            <div className="p-6">
-              <h2 className="text-2xl font-bold mb-6">Meals Management</h2>
-              <p className="text-gray-500">Meal management functionality will be implemented here.</p>
-            </div>
-          )}
-
-          {activeTab === 'orders' && (
-            <div className="p-6">
-              <h2 className="text-2xl font-bold mb-6">Orders Management</h2>
-              <p className="text-gray-500">Order management functionality will be implemented here.</p>
-            </div>
-          )}
-
-          {activeTab === 'payments' && (
-            <div className="p-6">
-              <h2 className="text-2xl font-bold mb-6">Payments Management</h2>
-              <p className="text-gray-500">Payment management functionality will be implemented here.</p>
-            </div>
-          )}
+          {activeTab === 'meals' && <MealsSection />}
+          {activeTab === 'orders' && <OrdersSection />}
+          {activeTab === 'payments' && <PaymentsSection />}
         </div>
       </div>
     </div>
   );
+};
+
+// Utility functions
+const formatDate = (dateString: string) => {
+  return new Date(dateString).toLocaleDateString('vi-VN');
+};
+
+const getStatusColor = (status: string) => {
+  switch (status) {
+    case 'active':
+    case 'approved':
+      return 'text-green-600 bg-green-100';
+    case 'pending':
+      return 'text-yellow-600 bg-yellow-100';
+    case 'inactive':
+    case 'suspended':
+      return 'text-red-600 bg-red-100';
+    default:
+      return 'text-gray-600 bg-gray-100';
+  }
+};
+
+const getRoleColor = (role: string) => {
+  switch (role) {
+    case 'admin':
+      return 'text-purple-600 bg-purple-100';
+    case 'partner':
+      return 'text-blue-600 bg-blue-100';
+    case 'customer':
+      return 'text-green-600 bg-green-100';
+    default:
+      return 'text-gray-600 bg-gray-100';
+  }
 };
 
 export default AdminDashboard;

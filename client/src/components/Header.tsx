@@ -16,7 +16,6 @@ const Header = () => {
   const navItems = [
     { label: 'Trang chủ', href: '/' },
     { label: 'Gói ăn', href: '/plans' },
-    { label: 'Thực đơn', href: '/menu' },
     { label: 'FAQS', href: '/FAQS' },
   ];
 
@@ -69,9 +68,7 @@ const Header = () => {
           </nav>
 
           <div className="flex items-center space-x-4">
-            <button className="p-2 text-gray-600 hover:text-green-600 hover:bg-gray-100 rounded-lg transition-all duration-200 hidden sm:block" title="Tìm kiếm">
-              <Search size={20} />
-            </button>
+           
             <button className="relative p-2 text-gray-600 hover:text-green-600 hover:bg-gray-100 rounded-lg transition-all duration-200 hidden sm:block" title="Giỏ hàng">
               <ShoppingCart size={20} />
               {cartCount > 0 && (
@@ -89,7 +86,7 @@ const Header = () => {
                   className="flex items-center space-x-2 p-2 text-gray-600 hover:text-green-600 hover:bg-gray-100 rounded-lg transition-all duration-200"
                 >
                   <div className="w-8 h-8 bg-gradient-to-br from-green-400 to-green-600 rounded-full flex items-center justify-center text-white text-sm font-semibold">
-                    {user?.full_name?.charAt(0) || 'U'}
+                    {user?.full_name ? user.full_name.charAt(0).toUpperCase() : 'U'}
                   </div>
                   <span className="hidden sm:block text-sm font-medium">{user?.full_name}</span>
                 </button>
